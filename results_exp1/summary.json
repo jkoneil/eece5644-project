@@ -1,0 +1,53 @@
+{
+  "n_partitions": 1389,
+  "n_runs": 71,
+  "classes": [
+    "ASPHALT",
+    "FLOORING",
+    "ICE",
+    "SANDY_LOAM",
+    "SNOW"
+  ],
+  "majority_baseline_acc": 0.3232541396688265,
+  "chance_acc": 0.2,
+  "logreg": {
+    "accuracy": 0.5673146148308136,
+    "balanced_accuracy": 0.4800353765497444,
+    "fold_acc_mean": 0.5778203808356398,
+    "fold_acc_std": 0.08377825959776192,
+    "fold_accs": [
+      0.5098468271334792,
+      0.6147859922178989,
+      0.7162790697674418,
+      0.4784688995215311,
+      0.5697211155378487
+    ]
+  },
+  "gnb": {
+    "accuracy": 0.4895608351331893,
+    "balanced_accuracy": 0.5207738650704696,
+    "fold_acc_mean": 0.4665267683746729,
+    "fold_acc_std": 0.07424315084314961,
+    "fold_accs": [
+      0.5929978118161926,
+      0.48249027237354086,
+      0.39069767441860465,
+      0.3923444976076555,
+      0.47410358565737054
+    ]
+  },
+  "permutation_test": {
+    "model": "logreg",
+    "n_permutations": 200,
+    "observed_accuracy": 0.5673146148308136,
+    "null_acc_mean": 0.31927285817134626,
+    "null_acc_std": 0.10132656496737585,
+    "null_acc_95th": 0.5005399568034556,
+    "p_value_accuracy": 0.004975124378109453,
+    "observed_balanced_accuracy": 0.4800353765497444,
+    "null_bacc_mean": 0.17041027035506076,
+    "null_bacc_std": 0.037822159957118254,
+    "null_bacc_95th": 0.24198366816314343,
+    "p_value_balanced_accuracy": 0.004975124378109453
+  }
+}
