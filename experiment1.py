@@ -8,12 +8,14 @@ import json
 from pathlib import Path
 import numpy as np
 import pandas as pd
+import warnings
 from sklearn.linear_model import LogisticRegression, LogisticRegressionCV
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, confusion_matrix
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.naive_bayes import GaussianNB
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 # List of the 5 terrain types, list of features
 TERRAINS = ["ASPHALT", "FLOORING", "ICE", "SANDY_LOAM", "SNOW"]  # exclude MIXED terrains
@@ -42,7 +44,7 @@ def build_partitions(data_dir, stationary_thr=0.05, part_s=5) -> pd.DataFrame:
             imu, pro = pd.read_csv(imu_path), pd.read_csv(pro_path)
             
             t_end = min(imu.time.max(), pro.time.max()) # Take smaller end in case of inconsistency
-            # Get speed and yaw
+            # Get speed and w
             speed = ((pro.velL + pro.velR) / 2).abs().to_numpy()
             TRACK_WIDTH = 1.1 #m, as used in the authors' implementation (HuskyConstants.ugv_Bs)
             turning_velocity = ((pro.velR - pro.velL) / TRACK_WIDTH).to_numpy() # use the track width provided 
@@ -53,7 +55,7 @@ def build_partitions(data_dir, stationary_thr=0.05, part_s=5) -> pd.DataFrame:
             # Slice run into 5 second pieces
             for k in range(int(t_end // part_s)):
                 a, b = k * part_s, (k + 1) * part_s
-                # Get speed / yaw for each section
+                # Get speed / w for each section
                 s = speed[(tp >= a) & (tp < b)]
                 w = turning_velocity[(tp >= a) & (tp < b)]
                 if len(s) < 2 or len(w) < 2:
