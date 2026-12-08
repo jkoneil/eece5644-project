@@ -1,4 +1,5 @@
-"""Link to Claude session: https://claude.ai/share/f4efae40-3f87-457a-a78c-535abbcb6bd9"""
+"""Link to 1st Claude session: https://claude.ai/share/f4efae40-3f87-457a-a78c-535abbcb6bd9"""
+
 """Experiment 2: does the CNN rely on driving style?
 Two stages (run `--stage both` for both):
 
@@ -9,9 +10,11 @@ Two stages (run `--stage both` for both):
            The program will save one predcition per held-out 1.7s window with its parent
            5s partition / driving-style features.
 
-  analyze  Groups partitions by maneuver (straight / turn in place / curving, using
-            commanded turning), keeps groups with more than one terrain, and compares
-            conditioned accuracy (AccCond) with pooled accuracy (AccPool).
+analyze     Clusters partitions by driving style (median speed, median tread speed) with
+            complete linkage: diameter <= MAX_DIAM, >= MIN_CLUSTER partitions each. Keeps
+            clusters with >= 2 valid terrains (>= MIN_PARTS partitions from >= MIN_RUNS runs),
+            compares AccCond with AccPool, and flags clusters where the CNN is near chance
+            or doesn't beat the cluster's most common terrain.
 NOTICE : You must delete the results_exp2 folder before starting if you want a fresh run !!
          Otherwise, you skip a fold where the csv alrady exists, no new training
          Originally implemented this way to save progress when a run crashed mid way through
@@ -34,6 +37,7 @@ warnings.filterwarnings("ignore", message="y_pred contains classes not in y_true
 # Reused unchanged from experiment1.py: terrain list, feature names, IQR helper.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from experiment1 import TERRAINS, iqr
+from scipy.cluster.hierarchy import linkage, fcluster
 from sklearn.metrics import balanced_accuracy_score
 
 # --------------------------------------------------------------------------
@@ -100,12 +104,13 @@ DATA_DIR = REPO / "data" / "borealtc"
 OUT_DIR = ROOT / "results_exp2"
 OUT_DIR_V2 = ROOT / "results_exp2_v2"
 SEED = 21                                # the authors' RANDOM_STATE
-STATIONARY_THR = 0.05                    # same as experiment1.py
-N_BINS = 3                               # terciles of median speed
+STATIONARY_THR = 0.05       
+MAX_DIAM = 0.10      # m/s: max distance between any two partitions in a cluster
+MIN_CLUSTER = 30     # partitions; smaller clusters are left unclustered
+MIN_RUNS = 2                             # distinct runs for a terrain to count in a cluster
 MIN_PARTS = 10                           # held-out partitions for a terrain to count in a bin
 TOLERANCE = 0.05                         # pre-set 5-point rule
 TRACK_WIDTH = 1.1
-STRAIGHT_THR = 0.08 / TRACK_WIDTH        # rad/s: median |vR - vL| < 0.08 m/s counts as straight
 
 # ==========================================================================
 # TRAIN STAGE
@@ -308,31 +313,45 @@ def load_windows(out_dir):
     return w
 
 # Written with help of Claude
-def assign_bins(parts, windows, n_bins):
-    p = parts[["run", "part", "speed_med", "w_med"]].copy()
-    moving = p.speed_med >= STATIONARY_THR
-    turning = p.w_med >= STRAIGHT_THR
-    p["bin"] = np.select(
-        [moving & ~turning, ~moving & turning, moving & turning],
-        ["straight", "turn_in_place", "curving"], default="stopped")
+def cluster_styles(parts, max_diam=MAX_DIAM, min_size=MIN_CLUSTER):
+    """Complete linkage on (speed_med, w_med*TRACK_WIDTH/2), both in m/s, cut at max_diam:
+    every cluster's max pairwise distance <= max_diam. Clusters < min_size -> 'none'.
+    Named C1, C2, ... by increasing speed. Terrain labels are never used."""
+    X = np.c_[parts.speed_med, parts.w_med * TRACK_WIDTH / 2]
+    ids = pd.Series(fcluster(linkage(X, method="complete"), t=max_diam, criterion="distance"),
+                    index=parts.index)
+    sizes = ids.value_counts()
+    keep = sizes[sizes >= min_size].index
+    cent = parts.groupby(ids)[["speed_med", "w_med"]].median().loc[keep]
+    names = {c: f"C{i + 1}" for i, c in enumerate(cent.sort_values(["speed_med", "w_med"]).index)}
+    return ids.map(names).fillna("none")
+
+def assign_clusters(parts, windows):
+    """'bin' now holds the cluster. Returns all partitions (for plotting) and clustered windows."""
+    p = parts[["run", "part", "terrain", "speed_med", "w_med"]].copy()
+    p["bin"] = cluster_styles(p)
     w = windows.merge(p[["run", "part", "bin"]], on=["run", "part"],
                       how="left", validate="many_to_one")
     assert w["bin"].notna().all(), "some windows have no parent partition"
-    p, w = p[p.bin != "stopped"], w[w.bin != "stopped"]
-    return p, w
+    return p, w[w.bin != "none"].copy()
 
 # new
 def analyze(split):
     out = (OUT_DIR_V2 / split).resolve()
     parts = pd.read_csv(out / "partitions.csv")
     windows = load_windows(OUT_DIR / split)
-    parts, w = assign_bins(parts, windows, N_BINS)
+    parts, w = assign_clusters(parts, windows)
+    parts.to_csv(out / "clusters.csv", index=False)
+    n_clusters = int((parts.bin.unique() != "none").sum())
+    print(f"[{split}] {n_clusters} clusters; {(parts.bin == 'none').sum()} of {len(parts)} partitions unclustered")
 
     # Held-out partitions per (bin, terrain) cell; each partition is held out once
     held = w.drop_duplicates(["run", "part"])
     table = held.pivot_table(index="bin", columns="true", values="part",
                              aggfunc="size", fill_value=0)
-    valid = table >= MIN_PARTS
+    runs = (held.groupby(["bin", "true"]).run.nunique().unstack(fill_value=0)
+        .reindex(index=table.index, columns=table.columns, fill_value=0))
+    valid = (table >= MIN_PARTS) & (runs >= MIN_RUNS)
     mixed = valid.sum(axis=1) >= 2
 
     # Keep only windows in valid cells of mixed bins
@@ -346,10 +365,18 @@ def analyze(split):
     bins["mixed"] = mixed
     bins["n_windows"] = w.groupby("bin").size()
     bins["n_windows_used"] = m.groupby("bin").size().reindex(bins.index, fill_value=0)
+    bins = bins.join(parts[parts.bin != "none"].groupby("bin")[["speed_med", "w_med"]]
+                    .median().add_prefix("center_"))
+    # Baseline: always guess the cluster's most common terrain (best possible from style alone)
+    bins["acc_majority"] = m.groupby("bin").true.agg(lambda t: t.value_counts(normalize=True).iloc[0])
+    bins["acc_cnn"] = m.groupby("bin").correct.mean()
     recall = m.groupby(["bin", "true"]).correct.mean().unstack()
     bins = bins.join(recall.add_prefix("recall_"))
     bins["bin_balanced_acc_pooled_over_folds"] = pd.Series(
         {b: balanced_accuracy_score(g.true, g.pred) for b, g in m.groupby("bin")})
+    beats_majority = bins.acc_cnn > bins.acc_majority + TOLERANCE
+    beats_chance = bins.bin_balanced_acc_pooled_over_folds > 1 / bins.n_valid_terrains + TOLERANCE
+    bins["beats_majority"], bins["beats_chance"] = beats_majority.where(mixed), beats_chance.where(mixed)
     bins.to_csv(out / "bins.csv", na_rep="NA")  # recall_* and bin acc are NA outside valid cells / mixed bins
 
     # Per fold: pooled vs conditioned balanced accuracy on the SAME windows (m).
@@ -376,18 +403,25 @@ def analyze(split):
         return float(x.std(ddof=1)) if len(x) > 1 else None
     gap, cond = fd.gap.mean(), fd.acc_cond.mean()
     chance = float((1 / bins.n_valid_terrains[mixed]).mean())
+    near_chance = bins.index[mixed & ~beats_chance].tolist()
+    below_majority = bins.index[mixed & ~beats_majority].tolist()
     if gap > TOLERANCE:
         verdict = "relies on driving style: accuracy drops when driving style is held fixed"
-    elif cond > chance + TOLERANCE:
-        verdict = "reads terrain signal beyond driving style"
-    else:
+    elif cond <= chance + TOLERANCE:
         verdict = "inconclusive: conditioned accuracy is near chance"
+    else:
+        verdict = "reads terrain signal beyond driving style"
+        if near_chance:
+            verdict += f"; but near chance in {', '.join(near_chance)}"
+        if below_majority:
+            verdict += f"; does not beat the majority guess in {', '.join(below_majority)}"
 
     summary = dict(
-        split=split, bins=N_BINS, min_parts=MIN_PARTS, tolerance=TOLERANCE,
-        straight_thr = STRAIGHT_THR,
-        n_mixed_bins=int(mixed.sum()), n_windows_used=len(m), n_windows_total=len(w),
-        acc_overall=float((w.pred == w.true).mean()),  # plain accuracy on all windows (authors' metric)
+        split=split, max_diam=MAX_DIAM, min_cluster=MIN_CLUSTER, n_clusters=n_clusters, min_parts=MIN_PARTS, min_runs=MIN_RUNS, tolerance=TOLERANCE,
+        n_mixed_clusters=int(mixed.sum()), n_windows_used=len(m),
+        n_windows_clustered=len(w), n_windows_total=len(windows),
+        acc_overall=float(windows.correct.mean()),  # plain accuracy on ALL windows, incl. unclustered (authors' metric)
+        clusters_near_chance=near_chance, clusters_below_majority=below_majority,
         folds=folds, std_ddof=1,
         acc_pool_mean=float(fd.acc_pool.mean()), acc_pool_std=std(fd.acc_pool),
         acc_cond_mean=float(cond), acc_cond_std=std(fd.acc_cond),
