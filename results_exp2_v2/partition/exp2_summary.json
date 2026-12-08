@@ -1,0 +1,74 @@
+{
+  "split": "partition",
+  "bins": 3,
+  "min_parts": 10,
+  "tolerance": 0.05,
+  "straight_thr": 0.07272727272727272,
+  "n_mixed_bins": 3,
+  "n_windows_used": 17504,
+  "n_windows_total": 17785,
+  "acc_overall": 0.941355074500984,
+  "folds": [
+    {
+      "fold": 1,
+      "acc_pool": 0.9459540432751389,
+      "acc_cond": 0.9466674978396776,
+      "gap": -0.0007134545645387513,
+      "acc_cond_weighted": 0.9485724726220398,
+      "gap_weighted": -0.00261842934690093,
+      "n_windows": 3546,
+      "n_bins_used": 3
+    },
+    {
+      "fold": 2,
+      "acc_pool": 0.9645673518503133,
+      "acc_cond": 0.9580404683686107,
+      "gap": 0.006526883481702606,
+      "acc_cond_weighted": 0.9556261827193925,
+      "gap_weighted": 0.0089411691309208,
+      "n_windows": 3546,
+      "n_bins_used": 3
+    },
+    {
+      "fold": 3,
+      "acc_pool": 0.9279597144533691,
+      "acc_cond": 0.9352097271122156,
+      "gap": -0.007250012658846505,
+      "acc_cond_weighted": 0.9315262492802744,
+      "gap_weighted": -0.0035665348269052766,
+      "n_windows": 3453,
+      "n_bins_used": 3
+    },
+    {
+      "fold": 4,
+      "acc_pool": 0.9577588484097591,
+      "acc_cond": 0.9532923652452366,
+      "gap": 0.004466483164522472,
+      "acc_cond_weighted": 0.9502888120131238,
+      "gap_weighted": 0.007470036396635349,
+      "n_windows": 3476,
+      "n_bins_used": 3
+    },
+    {
+      "fold": 5,
+      "acc_pool": 0.9439708041001144,
+      "acc_cond": 0.9474110674190692,
+      "gap": -0.0034402633189548615,
+      "acc_cond_weighted": 0.9415448234397766,
+      "gap_weighted": 0.002425980660337723,
+      "n_windows": 3483,
+      "n_bins_used": 3
+    }
+  ],
+  "std_ddof": 1,
+  "acc_pool_mean": 0.9480421524177389,
+  "acc_pool_std": 0.014068908884445279,
+  "acc_cond_mean": 0.9481242251969618,
+  "acc_cond_std": 0.008579866834461896,
+  "gap_mean": -8.207277922300804e-05,
+  "gap_std": 0.005644092327604149,
+  "acc_cond_weighted_mean": 0.9455117080149215,
+  "gap_weighted_mean": 0.0025304444028175334,
+  "chance_cond": 0.2333333333333333,
+  "verdict": "reads terrain signal beyond driving style"
+}

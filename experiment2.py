@@ -9,9 +9,9 @@ Two stages (run `--stage both` for both):
            The program will save one predcition per held-out 1.7s window with its parent
            5s partition / driving-style features.
 
-  analyze  Bins partitions into a 3x3 grid of median speed x straight/turning_place/curving
-           (terciles), keeps bins with more than one terrain, and compares
-           conditioned accuracy (AccCond) with pooled accuracy (AccPool).
+  analyze  Groups partitions by maneuver (straight / turn in place / curving, using
+            commanded turning), keeps groups with more than one terrain, and compares
+            conditioned accuracy (AccCond) with pooled accuracy (AccPool).
 NOTICE : You must delete the results_exp2 folder before starting if you want a fresh run !!
          Otherwise, you skip a fold where the csv alrady exists, no new training
          Originally implemented this way to save progress when a run crashed mid way through

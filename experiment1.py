@@ -48,7 +48,7 @@ def build_partitions(data_dir, stationary_thr=0.05, part_s=5) -> pd.DataFrame:
             speed = ((pro.velL + pro.velR) / 2).abs().to_numpy()
             TRACK_WIDTH = 1.1 #m, as used in the authors' implementation (HuskyConstants.ugv_Bs)
             turning_velocity = ((pro.velR - pro.velL) / TRACK_WIDTH).to_numpy() # use the track width provided 
-            # yaw = imu.wz.abs().to_numpy() # OLD WAY TO MEASURE TURNING, BUT CONFOUNDS MEASURED TURNING RATE WITH COMMANDED TURNING RATE
+            # yaw = imu.wz.abs().to_numpy() # OLD IMU wz is the actual rotation, which depends on terrain and slip, not just driving
 
             ti, tp = imu.time.to_numpy(), pro.time.to_numpy() # Time stamps for reading
             

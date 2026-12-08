@@ -1,0 +1,74 @@
+{
+  "split": "run",
+  "bins": 3,
+  "min_parts": 10,
+  "tolerance": 0.05,
+  "straight_thr": 0.07272727272727272,
+  "n_mixed_bins": 3,
+  "n_windows_used": 17504,
+  "n_windows_total": 17785,
+  "acc_overall": 0.8782682035423109,
+  "folds": [
+    {
+      "fold": 1,
+      "acc_pool": 0.8820722965353409,
+      "acc_cond": 0.8803997690977434,
+      "gap": 0.001672527437597493,
+      "acc_cond_weighted": 0.861206704772518,
+      "gap_weighted": 0.020865591762822877,
+      "n_windows": 5726,
+      "n_bins_used": 3
+    },
+    {
+      "fold": 2,
+      "acc_pool": 0.8980658029281292,
+      "acc_cond": 0.9023605845360408,
+      "gap": -0.004294781607911635,
+      "acc_cond_weighted": 0.9296264836278683,
+      "gap_weighted": -0.03156068069973905,
+      "n_windows": 2519,
+      "n_bins_used": 3
+    },
+    {
+      "fold": 3,
+      "acc_pool": 0.9096215928656944,
+      "acc_cond": 0.8863787695626583,
+      "gap": 0.023242823303036175,
+      "acc_cond_weighted": 0.8875066883241796,
+      "gap_weighted": 0.02211490454151488,
+      "n_windows": 3810,
+      "n_bins_used": 3
+    },
+    {
+      "fold": 4,
+      "acc_pool": 0.727683787476891,
+      "acc_cond": 0.8598402578801853,
+      "gap": -0.13215647040329426,
+      "acc_cond_weighted": 0.8160122431810508,
+      "gap_weighted": -0.08832845570415981,
+      "n_windows": 2309,
+      "n_bins_used": 3
+    },
+    {
+      "fold": 5,
+      "acc_pool": 0.9202529151882601,
+      "acc_cond": 0.9149340598459789,
+      "gap": 0.00531885534228127,
+      "acc_cond_weighted": 0.9098303039405746,
+      "gap_weighted": 0.01042261124768551,
+      "n_windows": 3140,
+      "n_bins_used": 3
+    }
+  ],
+  "std_ddof": 1,
+  "acc_pool_mean": 0.8675392789988632,
+  "acc_pool_std": 0.07945483678081948,
+  "acc_cond_mean": 0.8887826881845212,
+  "acc_cond_std": 0.021106692885111394,
+  "gap_mean": -0.02124340918565819,
+  "gap_std": 0.06284640414265502,
+  "acc_cond_weighted_mean": 0.8808364847692383,
+  "gap_weighted_mean": -0.01329720577037512,
+  "chance_cond": 0.2333333333333333,
+  "verdict": "reads terrain signal beyond driving style"
+}
