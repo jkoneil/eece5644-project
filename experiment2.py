@@ -9,7 +9,7 @@ Two stages (run `--stage both` for both):
            The program will save one predcition per held-out 1.7s window with its parent
            5s partition / driving-style features.
 
-  analyze  Bins partitions into a 3x3 grid of median speed x median yaw rate
+  analyze  Bins partitions into a 3x3 grid of median speed x straight/turning_place/curving
            (terciles), keeps bins with more than one terrain, and compares
            conditioned accuracy (AccCond) with pooled accuracy (AccPool).
 NOTICE : You must delete the results_exp2 folder before starting if you want a fresh run !!
@@ -88,12 +88,9 @@ COLUMNS = {
         "curR": True},
 }
 
-def make_columns(mode):
-    
 
 # Column layout of the authors' partition arrays (n_partitions, time, channels):
 #   0 terrain, 1 terr_idx, 2 run_idx, 3 win_idx (partition number), 4 time, then the channels
-IMU_WZ_COL = 5 + list(COLUMNS["imu"]).index("wz")
 PRO_VELL_COL = 5 + list(COLUMNS["pro"]).index("velL")
 PRO_VELR_COL = 5 + list(COLUMNS["pro"]).index("velR")
 
@@ -101,11 +98,14 @@ ROOT = Path(__file__).resolve().parent
 REPO = ROOT / "BorealTC"                 # the authors' repo, with the data in place
 DATA_DIR = REPO / "data" / "borealtc"
 OUT_DIR = ROOT / "results_exp2"
+OUT_DIR_V2 = ROOT / "results_exp2_v2"
 SEED = 21                                # the authors' RANDOM_STATE
 STATIONARY_THR = 0.05                    # same as experiment1.py
-N_BINS = 3                               # terciles of median speed and of median yaw rate
+N_BINS = 3                               # terciles of median speed
 MIN_PARTS = 10                           # held-out partitions for a terrain to count in a bin
 TOLERANCE = 0.05                         # pre-set 5-point rule
+TRACK_WIDTH = 1.1
+STRAIGHT_THR = 0.08 / TRACK_WIDTH        # rad/s: median |vR - vL| < 0.08 m/s counts as straight
 
 # ==========================================================================
 # TRAIN STAGE
@@ -159,7 +159,7 @@ def partition_features(data: dict, stationary_thr: float = 0.05) -> pd.DataFrame
     run_idx = lab_imu[:, 1].astype(int)
 
     speed = np.abs((pro[:, :, PRO_VELL_COL] + pro[:, :, PRO_VELR_COL]).astype(float) / 2)
-    yaw = np.abs(imu[:, :, IMU_WZ_COL].astype(float))
+    w = (pro[:, :, PRO_VELR_COL] - pro[:, :, PRO_VELL_COL]).astype(float) / TRACK_WIDTH
 
     df = pd.DataFrame({
         "terrain": terrain,
@@ -169,8 +169,8 @@ def partition_features(data: dict, stationary_thr: float = 0.05) -> pd.DataFrame
         "t0": imu[:, 0, 4].astype(float),
         "speed_med": np.median(speed, axis=1),
         "speed_iqr": np.apply_along_axis(iqr, 1, speed),
-        "yaw_med": np.median(yaw, axis=1),
-        "yaw_iqr": np.apply_along_axis(iqr, 1, yaw),
+        "w_med": np.median(np.abs(w), axis=1),
+        "w_dir_iqr": np.apply_along_axis(iqr, 1, w),
         "stationary_fraction": (speed < stationary_thr).mean(axis=1),
     })
     assert not df.duplicated(["run", "part"]).any(), "duplicate (run, part)"
@@ -213,7 +213,7 @@ def make_fold_splitter(mode, original, state, stationary_thr=0.05):
 
 # This function is a combination of the author code new code (partially Claude code)
 def stage_train(args):
-    out = (OUT_DIR / args.split).resolve()
+    out = (OUT_DIR_V2 / args.split).resolve()
     out.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(REPO))
     port_code()
@@ -241,6 +241,9 @@ def stage_train(args):
     preprocessing.kfold_splits = make_fold_splitter(args.split, original, state, STATIONARY_THR)
     train, test = preprocessing.partition_data(terr_dfs, summary, PART_WINDOW, N_FOLDS, random_state=SEED)
     state["partitions"].to_csv(out / "partitions.csv", index=False)
+    if args.stage == "features":
+        print("features written; skipping training")
+        return
     print(f"{len(state['partitions'])} partitions from {state['partitions'].run.nunique()} runs "
           f"(split={args.split}, seed={SEED})")
 
@@ -306,21 +309,24 @@ def load_windows(out_dir):
 
 # Written with help of Claude
 def assign_bins(parts, windows, n_bins):
-    p = parts[["run", "part", "speed_med", "yaw_med"]].copy()
-    p["speed_bin"], speed_edges = pd.qcut(p.speed_med, n_bins, labels=False, retbins=True)
-    p["yaw_bin"], yaw_edges = pd.qcut(p.yaw_med, n_bins, labels=False, retbins=True)
-    p["bin"] = p.speed_bin * n_bins + p.yaw_bin
-
-    w = windows.merge(p[["run", "part", "speed_bin", "yaw_bin", "bin"]], on=["run", "part"], how="left", validate="many_to_one")
+    p = parts[["run", "part", "speed_med", "w_med"]].copy()
+    moving = p.speed_med >= STATIONARY_THR
+    turning = p.w_med >= STRAIGHT_THR
+    p["bin"] = np.select(
+        [moving & ~turning, ~moving & turning, moving & turning],
+        ["straight", "turn_in_place", "curving"], default="stopped")
+    w = windows.merge(p[["run", "part", "bin"]], on=["run", "part"],
+                      how="left", validate="many_to_one")
     assert w["bin"].notna().all(), "some windows have no parent partition"
-    return p, w, speed_edges[1:-1], yaw_edges[1:-1]
+    p, w = p[p.bin != "stopped"], w[w.bin != "stopped"]
+    return p, w
 
 # new
 def analyze(split):
-    out = (OUT_DIR / split).resolve()
+    out = (OUT_DIR_V2 / split).resolve()
     parts = pd.read_csv(out / "partitions.csv")
-    windows = load_windows(out)
-    parts, w, speed_edges, yaw_edges = assign_bins(parts, windows, N_BINS)
+    windows = load_windows(OUT_DIR / split)
+    parts, w = assign_bins(parts, windows, N_BINS)
 
     # Held-out partitions per (bin, terrain) cell; each partition is held out once
     held = w.drop_duplicates(["run", "part"])
@@ -336,8 +342,6 @@ def analyze(split):
     # Per-bin table for the Results section. Counts, recalls and the per-bin accuracy pool
     # all five folds' held-out windows (each partition is held out exactly once).
     bins = table.add_prefix("n_")
-    bins.insert(0, "speed_bin", bins.index // N_BINS)
-    bins.insert(1, "yaw_bin", bins.index % N_BINS)
     bins["n_valid_terrains"] = valid.sum(axis=1)
     bins["mixed"] = mixed
     bins["n_windows"] = w.groupby("bin").size()
@@ -381,7 +385,7 @@ def analyze(split):
 
     summary = dict(
         split=split, bins=N_BINS, min_parts=MIN_PARTS, tolerance=TOLERANCE,
-        speed_edges=speed_edges.tolist(), yaw_edges=yaw_edges.tolist(),
+        straight_thr = STRAIGHT_THR,
         n_mixed_bins=int(mixed.sum()), n_windows_used=len(m), n_windows_total=len(w),
         acc_overall=float((w.pred == w.true).mean()),  # plain accuracy on all windows (authors' metric)
         folds=folds, std_ddof=1,
@@ -414,7 +418,7 @@ def stage_analyze(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     # Help sections are written with Claude
-    ap.add_argument("--stage", choices=["train", "analyze", "both"], default="both")
+    ap.add_argument("--stage", choices=["train", "features", "analyze", "both"], default="both")
     ap.add_argument("--split", choices=["run", "partition", "both"], default="run",
                     help="run = run-wise folds, each run in one fold; "
                     "partition = the authors' original partition-wise folds; "
@@ -422,7 +426,7 @@ def main():
     args = ap.parse_args()
 
     splits = ["partition", "run"] if args.split == "both" else [args.split]
-    if args.stage in ("train", "both"):
+    if args.stage in ("train", "both", "features"):
         for s in splits:
             stage_train(argparse.Namespace(**{**vars(args), "split": s}))
     if args.stage in ("analyze", "both"):
