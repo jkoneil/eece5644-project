@@ -17,7 +17,7 @@ from sklearn.preprocessing import StandardScaler
 
 # List of the 5 terrain types, list of features
 TERRAINS = ["ASPHALT", "FLOORING", "ICE", "SANDY_LOAM", "SNOW"]  # exclude MIXED terrains
-FEATURES = ["speed_med", "speed_iqr", "yaw_med", "yaw_iqr", "stationary_fraction"]
+FEATURES = ["speed_med", "speed_iqr", "w_med", "w_dir_iqr", "stationary_fraction"]
 
 # Measures how spread out numbers are
 def iqr(x: np.ndarray) -> float:
@@ -28,8 +28,8 @@ def iqr(x: np.ndarray) -> float:
 # This function is written with help of Claude
 # Split ever run into 5s partitions + compute the five driving-style features on each
 def build_partitions(data_dir, stationary_thr=0.05, part_s=5) -> pd.DataFrame:
-    """ Speed comes from the pro file:  (velL + velR) / 2   [m/s]
-        Yaw   comes from the imu file:  wz                  [rad/s]"""
+    """ Speed comes from the pro file: (velL + velR) / 2 [m/s]
+        Turning velocity w comes from the pro file: (velR - velL) / TRACK_WIDTH [rad/s]"""
     rows = []
     # Loop through each terrain
     for terrain_type in TERRAINS:
@@ -44,7 +44,9 @@ def build_partitions(data_dir, stationary_thr=0.05, part_s=5) -> pd.DataFrame:
             t_end = min(imu.time.max(), pro.time.max()) # Take smaller end in case of inconsistency
             # Get speed and yaw
             speed = ((pro.velL + pro.velR) / 2).abs().to_numpy()
-            yaw = imu.wz.abs().to_numpy()
+            TRACK_WIDTH = 1.1 #m, as used in the authors' implementation (HuskyConstants.ugv_Bs)
+            turning_velocity = ((pro.velR - pro.velL) / TRACK_WIDTH).to_numpy() # use the track width provided 
+            # yaw = imu.wz.abs().to_numpy() # OLD WAY TO MEASURE TURNING, BUT CONFOUNDS MEASURED TURNING RATE WITH COMMANDED TURNING RATE
 
             ti, tp = imu.time.to_numpy(), pro.time.to_numpy() # Time stamps for reading
             
@@ -53,8 +55,8 @@ def build_partitions(data_dir, stationary_thr=0.05, part_s=5) -> pd.DataFrame:
                 a, b = k * part_s, (k + 1) * part_s
                 # Get speed / yaw for each section
                 s = speed[(tp >= a) & (tp < b)]
-                y = yaw[(ti >= a) & (ti < b)]
-                if len(s) < 2 or len(y) < 2:
+                w = turning_velocity[(tp >= a) & (tp < b)]
+                if len(s) < 2 or len(w) < 2:
                     continue
 
                 # Fill in table
@@ -63,9 +65,10 @@ def build_partitions(data_dir, stationary_thr=0.05, part_s=5) -> pd.DataFrame:
                     run=f"{terrain_type}_{idx}", 
                     part=k, 
                     t0=a,
-                    speed_med=np.median(s), 
-                    speed_iqr=iqr(s),
-                    yaw_med=np.median(y), yaw_iqr=iqr(y),
+                    speed_med=np.median(s), #unchanged
+                    speed_iqr=iqr(s), #unchanged
+                    w_med =np.median(np.abs(w)),
+                    w_dir_iqr=iqr(w),
                     stationary_fraction=float((s < stationary_thr).mean()),
                 ))
     return pd.DataFrame(rows)

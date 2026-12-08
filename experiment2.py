@@ -87,6 +87,10 @@ COLUMNS = {
         "curL": True, 
         "curR": True},
 }
+
+def make_columns(mode):
+    
+
 # Column layout of the authors' partition arrays (n_partitions, time, channels):
 #   0 terrain, 1 terr_idx, 2 run_idx, 3 win_idx (partition number), 4 time, then the channels
 IMU_WZ_COL = 5 + list(COLUMNS["imu"]).index("wz")
