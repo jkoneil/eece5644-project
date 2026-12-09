@@ -384,8 +384,12 @@ def analyze(split):
     # robustness check. A bin is usable in a fold only if >= 2 terrains appear in it there.
     folds = []
     for k, f in m.groupby("fold"):
+        # Drop bins with a single terrain in this fold BEFORE scoring, so AccPool and
+        # AccCond are computed on exactly the same windows.
+        usable = [b for b, g in f.groupby("bin") if g.true.nunique() >= 2]
+        f = f[f.bin.isin(usable)]
         per_bin = [(balanced_accuracy_score(g.true, g.pred), len(g))
-                   for _, g in f.groupby("bin") if g.true.nunique() >= 2]
+                   for _, g in f.groupby("bin")]
         if not per_bin:
             continue
         accs, sizes = map(np.array, zip(*per_bin))

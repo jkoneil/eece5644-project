@@ -29,12 +29,12 @@
     },
     {
       "fold": 2,
-      "acc_pool": 0.96946365659371,
+      "acc_pool": 0.9688043159343694,
       "acc_cond": 0.928796088171088,
-      "gap": 0.04066756842262198,
+      "gap": 0.04000822776328139,
       "acc_cond_weighted": 0.9458717444106145,
-      "gap_weighted": 0.02359191218309553,
-      "n_windows": 2721,
+      "gap_weighted": 0.02293257152375494,
+      "n_windows": 2682,
       "n_bins_used": 6
     },
     {
@@ -49,12 +49,12 @@
     },
     {
       "fold": 4,
-      "acc_pool": 0.9549739269967482,
+      "acc_pool": 0.9446892621666289,
       "acc_cond": 0.9488953437146407,
-      "gap": 0.00607858328210753,
+      "gap": -0.004206081548011831,
       "acc_cond_weighted": 0.9479450843369542,
-      "gap_weighted": 0.007028842659793977,
-      "n_windows": 2782,
+      "gap_weighted": -0.0032558221703253842,
+      "n_windows": 2551,
       "n_bins_used": 6
     },
     {
@@ -69,14 +69,14 @@
     }
   ],
   "std_ddof": 1,
-  "acc_pool_mean": 0.954147311222685,
-  "acc_pool_std": 0.010069084658231328,
+  "acc_pool_mean": 0.951958510124793,
+  "acc_pool_std": 0.010613674694592195,
   "acc_cond_mean": 0.9333185867822035,
   "acc_cond_std": 0.009520886716803642,
-  "gap_mean": 0.02082872444048145,
-  "gap_std": 0.01409730870676491,
+  "gap_mean": 0.01863992334258946,
+  "gap_std": 0.016988456843661348,
   "acc_cond_weighted_mean": 0.927244934447,
-  "gap_weighted_mean": 0.026902376775685168,
+  "gap_weighted_mean": 0.024713575677793177,
   "chance_cond": 0.3976190476190476,
   "verdict": "reads terrain signal beyond driving style; does not beat the majority guess in C5, C6"
 }
